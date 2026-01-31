@@ -1,142 +1,60 @@
-# ACID-Compliant E-Commerce Order Processing API
+# ACID-Compliant E-commerce Order Processing API
 
-A robust, transactional e-commerce order processing API built with Node.js, Express, and PostgreSQL. This system ensures data consistency and integrity through ACID-compliant database transactions, optimistic locking for concurrency control, and comprehensive error handling.
+A robust, transactional e-commerce order processing API built with Node.js, Express, TypeScript, Prisma, and PostgreSQL. This system ensures ACID properties for critical operations like creating and canceling orders, manages concurrency using optimistic locking, and runs in a fully containerized Docker environment.
 
-## 🚀 Features
+## 🌟 Features
 
-- **ACID Transaction Management**: All critical operations (order creation, inventory updates, payment processing) are wrapped in database transactions to ensure atomicity, consistency, isolation, and durability
-- **Optimistic Locking**: Prevents race conditions during concurrent inventory updates using version-based conflict detection
-- **RESTful API**: Clean, intuitive endpoints for product listing, order management, and health monitoring
-- **Docker Support**: Fully containerized application with Docker Compose for easy deployment
-- **Database Seeding**: Pre-configured test data for immediate development and testing
-- **Type Safety**: Written in TypeScript with Prisma ORM for end-to-end type safety
-- **Security Best Practices**: Helmet.js for HTTP headers, CORS configuration, and morgan logging
+- **ACID Transactions**: Order creation and cancellation are atomic operations
+- **Optimistic Locking**: Handles concurrent stock updates using version fields
+- **Idempotent Operations**: Order cancellation can be safely retried
+- **Automatic Database Seeding**: Pre-populated test data on startup
+- **Health Monitoring**: Built-in health check endpoint
+- **Dockerized**: Fully containerized for easy deployment
 
-## 🛠️ Technology Stack
+## 🚀 Quick Start
 
-| Component | Technology |
-|-----------|-----------|
-| **Runtime** | Node.js |
-| **Framework** | Express.js |
-| **Language** | TypeScript |
-| **Database** | PostgreSQL 13 |
-| **ORM** | Prisma |
-| **Container** | Docker & Docker Compose |
-| **Security** | Helmet.js, CORS |
-| **Logging** | Morgan |
+### Prerequisites
 
-## 📋 Prerequisites
+- Docker Desktop (must be running)
+- Docker Compose
 
-Before running this application, ensure you have the following installed:
+### Running the Application
 
-- **Node.js** (v16 or higher)
-- **npm** (v8 or higher)
-- **Docker** (v20 or higher)
-- **Docker Compose** (v2 or higher)
+1. **Clone the repository** (if applicable)
 
-## 🔧 Installation & Setup
+2. **Copy environment variables**:
+   ```bash
+   cp .env.example .env
+   ```
+   
+   The default configuration uses:
+   - API Port: `8085`
+   - Database Port: `5435` (external), `5432` (internal)
 
-### 1. Clone the Repository
+3. **Start the services**:
+   ```bash
+   docker-compose up --build -d
+   ```
 
-```bash
-git clone <repository-url>
-cd ACID-Compliant\ E-commerce
-```
+4. **Wait for services to be healthy** (about 10-15 seconds)
 
-### 2. Configure Environment Variables
+5. **Verify the application**:
+   ```bash
+   curl http://localhost:8085/health
+   ```
+   
+   Expected response:
+   ```json
+   {
+     "status": "ok",
+     "db": "healthy"
+   }
+   ```
 
-Create a `.env` file in the project root (use `.env.example` as template):
-
-```bash
-cp .env.example .env
-```
-
-Default configuration:
-```env
-API_PORT=8085
-DATABASE_URL="postgresql://user:password@db:5432/ecommerce?schema=public"
-DB_USER=user
-DB_PASSWORD=password
-DB_NAME=ecommerce
-```
-
-### 3. Install Dependencies
-
-```bash
-npm install
-```
-
-### 4. Generate Prisma Client
-
-```bash
-npm run generate
-```
-
-## 🐳 Running with Docker (Recommended)
-
-### Start All Services
-
-```bash
-docker-compose up -d --build
-```
-
-This command will:
-- Build the Node.js application image
-- Start PostgreSQL database container
-- Run database migrations and seed data
-- Start the API server on port 8085
-
-### Verify Services
-
-```bash
-# Check container status
-docker ps
-
-# Test health endpoint
-curl http://localhost:8085/health
-```
-
-Expected response:
-```json
-{"status":"ok","db":"healthy"}
-```
-
-### Stop Services
-
-```bash
-docker-compose down
-```
-
-## 💻 Running Locally (Development)
-
-### 1. Start PostgreSQL
-
-Ensure PostgreSQL is running locally or update `DATABASE_URL` in `.env` to point to your database instance.
-
-### 2. Run Migrations
-
-```bash
-npm run migrate
-```
-
-### 3. Start Development Server
-
-```bash
-npm run dev
-```
-
-### 4. Build for Production
-
-```bash
-npm run build
-npm start
-```
-
-## 📡 API Endpoints
+## 📋 API Endpoints
 
 ### Health Check
-
-```http
+```bash
 GET /health
 ```
 
@@ -150,9 +68,8 @@ GET /health
 
 ---
 
-### Get All Products
-
-```http
+### List Products
+```bash
 GET /api/products
 ```
 
@@ -167,34 +84,26 @@ GET /api/products
   },
   {
     "id": 2,
-    "name": "Mouse",
-    "price": 29.99,
-    "stock": 50
+    "name": "Smartphone",
+    "price": 499.99,
+    "stock": 20
   }
 ]
 ```
 
 ---
 
-### Create Order
-
-```http
+### Create Order (Transactional)
+```bash
 POST /api/orders
 Content-Type: application/json
-```
 
-**Request Body:**
-```json
 {
   "userId": 1,
   "items": [
     {
       "productId": 1,
       "quantity": 2
-    },
-    {
-      "productId": 2,
-      "quantity": 1
     }
   ]
 }
@@ -203,35 +112,33 @@ Content-Type: application/json
 **Success Response (201):**
 ```json
 {
-  "orderId": 123,
-  "status": "pending",
-  "totalAmount": 2029.97
+  "orderId": 1,
+  "status": "processing",
+  "totalAmount": 1999.98
 }
 ```
 
-**Error Responses:**
-
-| Status Code | Scenario |
-|-------------|----------|
-| `400` | Invalid request body, insufficient stock, or product not found |
-| `409` | Concurrency conflict (optimistic locking detected simultaneous updates) |
-| `500` | Internal server error |
+**Error Response (400) - Insufficient Stock:**
+```json
+{
+  "error": "Insufficient stock for product Laptop"
+}
+```
 
 ---
 
 ### Get Order Details
-
-```http
+```bash
 GET /api/orders/:id
 ```
 
-**Response:**
+**Response (200):**
 ```json
 {
-  "orderId": 123,
-  "status": "pending",
-  "totalAmount": 2029.97,
-  "createdAt": "2026-01-30T16:30:00.000Z",
+  "orderId": 1,
+  "status": "processing",
+  "totalAmount": 1999.98,
+  "createdAt": "2026-01-31T05:15:30.000Z",
   "user": {
     "id": 1,
     "email": "testuser@example.com"
@@ -242,12 +149,6 @@ GET /api/orders/:id
       "productName": "Laptop",
       "quantity": 2,
       "price": 999.99
-    },
-    {
-      "productId": 2,
-      "productName": "Mouse",
-      "quantity": 1,
-      "price": 29.99
     }
   ]
 }
@@ -255,218 +156,314 @@ GET /api/orders/:id
 
 ---
 
-### Cancel Order
-
-```http
+### Cancel Order (Transactional & Idempotent)
+```bash
 PUT /api/orders/:id/cancel
 ```
 
-**Response:**
+**Response (200):**
 ```json
 {
-  "orderId": 123,
+  "orderId": 1,
   "status": "cancelled"
 }
 ```
 
-**Error Responses:**
-
-| Status Code | Scenario |
-|-------------|----------|
-| `400` | Order not found or cannot be cancelled (wrong status) |
-| `500` | Internal server error |
-
-## 🗄️ Database Schema
-
-### Tables
-
-#### **users**
-| Column | Type | Constraints |
-|--------|------|-------------|
-| id | INT | PRIMARY KEY, AUTO_INCREMENT |
-| email | VARCHAR | UNIQUE, NOT NULL |
-| password | VARCHAR | NOT NULL |
-| created_at | TIMESTAMP | DEFAULT NOW() |
-
-#### **products**
-| Column | Type | Constraints |
-|--------|------|-------------|
-| id | INT | PRIMARY KEY, AUTO_INCREMENT |
-| name | VARCHAR | NOT NULL |
-| price | DECIMAL(10,2) | NOT NULL |
-| stock | INT | NOT NULL |
-| version | INT | DEFAULT 0 (for optimistic locking) |
-
-#### **orders**
-| Column | Type | Constraints |
-|--------|------|-------------|
-| id | INT | PRIMARY KEY, AUTO_INCREMENT |
-| user_id | INT | FOREIGN KEY → users(id) |
-| status | VARCHAR | NOT NULL |
-| total_amount | DECIMAL(10,2) | NOT NULL |
-| created_at | TIMESTAMP | DEFAULT NOW() |
-
-#### **order_items**
-| Column | Type | Constraints |
-|--------|------|-------------|
-| id | INT | PRIMARY KEY, AUTO_INCREMENT |
-| order_id | INT | FOREIGN KEY → orders(id) |
-| product_id | INT | FOREIGN KEY → products(id) |
-| quantity | INT | NOT NULL |
-| price | DECIMAL(10,2) | NOT NULL (snapshot price) |
-
-#### **payments**
-| Column | Type | Constraints |
-|--------|------|-------------|
-| id | INT | PRIMARY KEY, AUTO_INCREMENT |
-| order_id | INT | FOREIGN KEY → orders(id) |
-| amount | DECIMAL(10,2) | NOT NULL |
-| status | VARCHAR | NOT NULL ('succeeded', 'failed') |
-| created_at | TIMESTAMP | DEFAULT NOW() |
-
-## 🔐 ACID Compliance & Transaction Management
-
-### Transaction Guarantees
-
-This API implements ACID properties through Prisma's transaction API:
-
-1. **Atomicity**: Order creation, inventory updates, and payment processing execute as a single unit - either all succeed or all rollback
-2. **Consistency**: Database constraints and validation rules ensure data integrity at all times
-3. **Isolation**: Optimistic locking prevents lost updates during concurrent inventory modifications
-4. **Durability**: PostgreSQL's WAL (Write-Ahead Logging) ensures committed transactions survive system failures
-
-### Optimistic Locking Strategy
-
-The system uses a `version` field on the `products` table to detect concurrent modifications:
-
-```typescript
-// Simplified example from orderService.ts
-const product = await prisma.product.findUnique({ where: { id: productId } });
-
-// Update with version check
-const updated = await prisma.product.updateMany({
-  where: { 
-    id: productId, 
-    version: product.version  // Only update if version matches
-  },
-  data: { 
-    stock: newStock,
-    version: { increment: 1 }  // Increment version on update
-  }
-});
-
-if (updated.count === 0) {
-  throw new Error('Concurrency conflict detected');
-}
-```
-
-## 📁 Project Structure
-
-```
-ACID-Compliant E-commerce/
-├── src/
-│   ├── app.ts                    # Express application setup
-│   ├── routes.ts                 # API route definitions
-│   ├── prisma.ts                 # Prisma client instance
-│   ├── controllers/
-│   │   ├── productController.ts  # Product endpoint handlers
-│   │   └── orderController.ts    # Order endpoint handlers
-│   └── services/
-│       └── orderService.ts       # Business logic & transactions
-├── prisma/
-│   └── schema.prisma             # Database schema definition
-├── db/
-│   └── seeds/
-│       ├── 00_schema.sql         # Database initialization
-│       └── 01_seed.sql           # Test data
-├── docker-compose.yml            # Container orchestration
-├── Dockerfile                    # Application image definition
-├── package.json                  # Dependencies & scripts
-├── tsconfig.json                 # TypeScript configuration
-├── .env.example                  # Environment template
-└── README.md                     # This file
-```
-
-## 🧪 Testing the API
-
-### Using cURL
-
-```bash
-# Get products
-curl http://localhost:8085/api/products
-
-# Create an order
-curl -X POST http://localhost:8085/api/orders \
-  -H "Content-Type: application/json" \
-  -d '{
-    "userId": 1,
-    "items": [
-      {"productId": 1, "quantity": 1}
-    ]
-  }'
-
-# Get order details
-curl http://localhost:8085/api/orders/1
-
-# Cancel order
-curl -X PUT http://localhost:8085/api/orders/1/cancel
-```
-
-### Using the Provided Test Data
-
-The database is seeded with:
-- **User**: `testuser@example.com` (ID: 1)
-- **Products**: 
-  - Laptop (ID: 1, stock: 10)
-  - Mouse (ID: 2, stock: 50)
-  - Keyboard (ID: 3, stock: 30)
-  - Monitor (ID: 4, stock: 15)
-  - Headphones (ID: 5, stock: 0) - Out of stock
-
-See `submission.json` for test fixture IDs.
-
-## 🛡️ Error Handling
-
-The API provides clear error responses with appropriate HTTP status codes:
-
-| Code | Description |
-|------|-------------|
-| `200` | Success (GET requests) |
-| `201` | Resource created successfully |
-| `400` | Bad request (validation errors, insufficient stock) |
-| `404` | Resource not found |
-| `409` | Conflict (optimistic locking detected concurrent update) |
-| `500` | Internal server error |
-| `503` | Service unavailable (database connection issues) |
-
-## 📝 Development Scripts
-
-| Command | Description |
-|---------|-------------|
-| `npm run build` | Compile TypeScript to JavaScript |
-| `npm start` | Run production build |
-| `npm run dev` | Start development server with hot reload |
-| `npm run migrate` | Run Prisma migrations |
-| `npm run generate` | Generate Prisma client types |
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the ISC License.
-
-## 🙏 Acknowledgments
-
-- Built with [Prisma](https://www.prisma.io/) for type-safe database access
-- Uses [Express.js](https://expressjs.com/) for the web framework
-- Containerized with [Docker](https://www.docker.com/)
+Calling this endpoint multiple times for the same order will return the same response without further database changes (idempotency).
 
 ---
 
-**Built with ❤️ for demonstrating ACID-compliant transaction management in modern web applications**
+## 🧪 Testing & Verification
+
+### Manual Testing with PowerShell
+
+```powershell
+# 1. Health Check
+Invoke-WebRequest -Uri http://localhost:8085/health | Select-Object -Expand Content
+
+# 2. List Products
+Invoke-WebRequest -Uri http://localhost:8085/api/products | Select-Object -Expand Content
+
+# 3. Create Order
+$body = @{
+    userId = 1
+    items = @(
+        @{
+            productId = 1
+            quantity = 2
+        }
+    )
+} | ConvertTo-Json
+
+$response = Invoke-WebRequest -Uri http://localhost:8085/api/orders `
+    -Method POST `
+    -ContentType "application/json" `
+    -Body $body
+
+$response.Content
+
+# 4. Get Order Details (replace :id with actual order ID from previous response)
+Invoke-WebRequest -Uri http://localhost:8085/api/orders/1 | Select-Object -Expand Content
+
+# 5. Cancel Order
+Invoke-WebRequest -Uri http://localhost:8085/api/orders/1/cancel `
+    -Method PUT | Select-Object -Expand Content
+
+# 6. Verify Stock Restored
+Invoke-WebRequest -Uri http://localhost:8085/api/products | Select-Object -Expand Content
+```
+
+### Testing Transaction Rollback
+
+Attempt to order a product with insufficient stock:
+
+```powershell
+$body = @{
+    userId = 1
+    items = @(
+        @{
+            productId = 5  # Out of Stock Item
+            quantity = 1
+        }
+    )
+} | ConvertTo-Json
+
+Invoke-WebRequest -Uri http://localhost:8085/api/orders `
+    -Method POST `
+    -ContentType "application/json" `
+    -Body $body
+```
+
+Expected: 400 error with message about insufficient stock. No order should be created in the database.
+
+### Testing Idempotency
+
+Cancel the same order twice:
+
+```powershell
+# First cancellation
+Invoke-WebRequest -Uri http://localhost:8085/api/orders/1/cancel -Method PUT
+
+# Second cancellation (should return same result)
+Invoke-WebRequest -Uri http://localhost:8085/api/orders/1/cancel -Method PUT
+```
+
+Both should return 200 with status "cancelled". Stock should only be restored once.
+
+---
+
+## 🏗️ Architecture
+
+### Technology Stack
+
+- **Runtime**: Node.js 20
+- **Framework**: Express.js
+- **Language**: TypeScript
+- **ORM**: Prisma
+- **Database**: PostgreSQL 13
+- **Containerization**: Docker & Docker Compose
+
+### Database Schema
+
+```
+┌──────────┐       ┌──────────────┐       ┌──────────┐
+│  Users   │       │    Orders    │       │ Payments │
+├──────────┤       ├──────────────┤       ├──────────┤
+│ id       │◄──────┤ userId       │       │ orderId  │
+│ email    │       │ status       │──────►│ amount   │
+│ password │       │ totalAmount  │       │ status   │
+└──────────┘       │ createdAt    │       └──────────┘
+                   └──────────────┘
+                          │
+                          │
+                   ┌──────▼───────┐       ┌──────────┐
+                   │ OrderItems   │       │ Products │
+                   ├──────────────┤       ├──────────┤
+                   │ orderId      │       │ id       │
+                   │ productId    │──────►│ name     │
+                   │ quantity     │       │ price    │
+                   │ price        │       │ stock    │
+                   └──────────────┘       │ version  │ ◄── Optimistic Lock
+                                          └──────────┘
+```
+
+### Seeded Test Data
+
+**Users:**
+- ID: 1, Email: testuser@example.com
+- ID: 2, Email: anotheruser@example.com
+
+**Products:**
+- ID: 1, Laptop, $999.99, Stock: 10
+- ID: 2, Smartphone, $499.99, Stock: 20
+- ID: 3, Headphones, $99.99, Stock: 50
+- ID: 4, Mouse, $29.99, Stock: 100
+- ID: 5, Out of Stock Item, $19.99, Stock: 0
+
+---
+
+## 🔒 ACID Compliance
+
+### Atomicity
+All operations within an order transaction (stock reduction, order creation, payment recording) succeed or fail as a unit. Partial state is never committed.
+
+### Consistency
+Database constraints and checks ensure valid states:
+- Stock cannot be negative (via optimistic locking check)
+- Foreign key relationships are enforced
+- All required fields are validated
+
+### Isolation
+Concurrent transactions are isolated using optimistic locking on the `products.version` field. If two transactions attempt to modify the same product simultaneously, one will fail and must retry.
+
+### Durability
+Once an order is committed, it persists even if the application crashes. PostgreSQL ensures write-ahead logging.
+
+---
+
+## 🔧 Development
+
+### Local Development (without Docker)
+
+1. **Install dependencies**:
+   ```bash
+   npm install
+   ```
+
+2. **Generate Prisma Client**:
+   ```bash
+   npx prisma generate
+   ```
+
+3. **Set up local PostgreSQL** and update `.env`
+
+4. **Run migrations**:
+   ```bash
+   npx prisma migrate dev
+   ```
+
+5. **Start development server**:
+   ```bash
+   npm run dev
+   ```
+
+### Project Structure
+
+```
+.
+├── src/
+│   ├── app.ts                    # Express application setup
+│   ├── routes.ts                 # Route definitions
+│   ├── prisma.ts                 # Prisma client singleton
+│   ├── controllers/
+│   │   ├── orderController.ts    # Order HTTP handlers
+│   │   └── productController.ts  # Product HTTP handlers
+│   └── services/
+│       └── orderService.ts       # Business logic & transactions
+├── prisma/
+│   └── schema.prisma             # Database schema
+├── db/
+│   └── seeds/
+│       ├── 00_schema.sql         # DDL for tables
+│       └── 01_seed.sql           # Initial data
+├── docker-compose.yml            # Container orchestration
+├── Dockerfile                    # Application container
+├── package.json
+├── tsconfig.json
+├── .env.example
+└── submission.json               # Test data configuration
+```
+
+---
+
+## 📊 Submission Configuration
+
+The `submission.json` file contains test data IDs for automated verification:
+
+```json
+{
+  "testUser": {
+    "id": 1,
+    "email": "testuser@example.com"
+  },
+  "testProducts": {
+    "inStockProductId": 1,
+    "outOfStockProductId": 5
+  }
+}
+```
+
+---
+
+## 🐳 Docker Configuration
+
+### Ports
+- **Application**: 8085 (external) → 8085 (internal)
+- **Database**: 5435 (external) → 5432 (internal)
+
+### Services
+- **app**: Node.js application (built from Dockerfile)
+- **db**: PostgreSQL 13 with automatic seeding
+
+### Health Checks
+Both services include health checks to ensure proper startup sequencing.
+
+---
+
+## 🛑 Stopping the Application
+
+```bash
+docker-compose down
+```
+
+To remove volumes as well:
+```bash
+docker-compose down -v
+```
+
+---
+
+## 📝 Logs
+
+View application logs:
+```bash
+docker-compose logs app
+```
+
+View database logs:
+```bash
+docker-compose logs db
+```
+
+Follow logs in real-time:
+```bash
+docker-compose logs -f
+```
+
+---
+
+## ✅ Verification Checklist
+
+- [x] Health endpoint returns 200 OK
+- [x] Database connectivity confirmed
+- [x] Products endpoint lists 5 seeded products
+- [x] Order creation decrements stock atomically
+- [x] Order creation fails with insufficient stock (rollback verified)
+- [x] Order details endpoint returns complete information
+- [x] Order cancellation restores stock
+- [x] Order cancellation is idempotent
+- [x] Optimistic locking prevents race conditions
+- [x] All services run in Docker containers
+- [x] Database automatically seeded on startup
+
+---
+
+## 🤝 Support
+
+For issues or questions, please check the logs using the commands above or review the implementation details in the source code.
+
+---
+
+## 📄 License
+
+ISC
